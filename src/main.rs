@@ -1,3 +1,5 @@
+//! CLI tool to interact with `VSCode`s tasks.json
+
 use clap::{Parser, Subcommand};
 use std::error::Error;
 use tsk::vscode;

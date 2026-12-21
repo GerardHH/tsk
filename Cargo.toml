@@ -2,11 +2,24 @@
 name = "tsk"
 version = "0.1.0"
 edition = "2024"
+description = "Parse and execute tasks in VSCode's tasks.json"
+repository = "https://github.com/GerardHH/tsk"
+readme = "TODO"
+license = "MIT"
+keywords = ["vscode", "task"]
+categories = ["CLI"]
 
 [dependencies]
 clap = { version = "4.6.10", features = ["derive"] }
 jsonc-parser = { version = "0.34.2", features = ["serde"] }
 serde = { version = "1.0.230", features = ["derive"] }
 
+[lints.rust]
+missing_debug_implementations = { level = "warn" }
+missing_docs = { level = "warn" }
+unreachable_pub = { level = "warn" }
+unused_qualifications = { level = "warn" }
+
 [lints.clippy]
+cargo = { level = "warn" }
 pedantic = { level = "warn", priority = -1 }
