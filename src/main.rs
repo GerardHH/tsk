@@ -1,7 +1,8 @@
 use clap::{Parser, Subcommand};
 use std::error::Error;
+use tsk::vscode;
 
-/// Interact with VSCode's tasks.json
+/// Interact with `VSCode`'s tasks.json
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
@@ -16,8 +17,17 @@ enum Command {
 }
 
 fn list(path: &str) -> Result<(), Box<dyn Error>> {
-    let result: String = std::fs::read_to_string(path)?;
-    println!("{}", result);
+    let task_file: vscode::TaskFile = vscode::load(path)?;
+    for task in task_file.tasks {
+        match task.label {
+            Some(label) => {
+                println!("{label}");
+            }
+            None => {
+                eprintln!("No label, skipping");
+            }
+        }
+    }
     Ok(())
 }
 
