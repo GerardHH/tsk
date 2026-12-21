@@ -1,4 +1,5 @@
 use clap::{Parser, Subcommand};
+use std::error::Error;
 
 /// Interact with VSCode's tasks.json
 #[derive(Parser)]
@@ -14,15 +15,20 @@ enum Command {
     List,
 }
 
-fn main() {
+fn list(path: &str) -> Result<(), Box<dyn Error>> {
+    let result: String = std::fs::read_to_string(path)?;
+    println!("{}", result);
+    Ok(())
+}
+
+fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
 
     match &cli.command {
-        Some(Command::List) => {
-            println!("list");
-        }
+        Some(Command::List) => list(".vscode/tasks.json")?,
         None => {
             println!("No options");
         }
     }
+    Ok(())
 }
