@@ -1,0 +1,38 @@
+// Fixture: three tasks, and the middle one has no label.
+//
+// `tsk list` should print the first and third labels and warn about the
+// second one only. The missing label is in the middle on purpose: a warning
+// that names the task by its position is only correct if it says the second
+// task (counting from 1), so an off-by-one or a wrong count shows up here.
+// With the label on the first or last task, those mistakes are easier to miss.
+//
+// Expected, once the warning names the file and the position:
+//   stdout: "first" and "third", one per line
+//   stderr: one warning about task 2 in this file
+//
+// The folder around it is a whole workspace (missing-label/.vscode/), so the
+// same fixture works for a path to the file, a path to the workspace, and
+// later for walking up from missing-label/ to find .vscode/ (milestone 3).
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "first",
+            "type": "shell",
+            "command": "echo first"
+        },
+        {
+            // No label, and not a provider task either: unlike the npm task
+            // in the project's own .vscode/tasks.json, VS Code ignores this
+            // one with an error asking for a label, so it's a real mistake
+            // for the warning to report.
+            "type": "shell",
+            "command": "echo second"
+        },
+        {
+            "label": "third",
+            "type": "shell",
+            "command": "echo third"
+        }
+    ]
+}

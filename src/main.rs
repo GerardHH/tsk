@@ -1,6 +1,6 @@
 //! CLI tool to interact with `VSCode`s tasks.json
 
-use clap::{Parser, Subcommand};
+use clap::{Args, Parser, Subcommand};
 use std::error::Error;
 use tsk::vscode;
 
@@ -15,19 +15,24 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// List discovered tasks
-    List,
+    List(CommonArgs),
+}
+
+#[derive(Args)]
+struct CommonArgs {
+    /// Path to tasks.json from CWD
+    #[arg(short, long, default_value_t = ".vscode/tasks.json".to_string())]
+    path: String,
 }
 
 fn list(path: &str) -> Result<(), Box<dyn Error>> {
     let task_file: vscode::TaskFile = vscode::load(path)?;
-    for task in task_file.tasks {
-        match task.label {
-            Some(label) => {
-                println!("{label}");
-            }
-            None => {
-                eprintln!("No label, skipping");
-            }
+    for (index, task) in task_file.tasks.into_iter().enumerate() {
+        if let Some(label) = task.label {
+            println!("{label}");
+        } else {
+            let user_friendly_index = index + 1;
+            eprintln!("warning: {path}: task {user_friendly_index}: No label, skipped");
         }
     }
     Ok(())
@@ -37,7 +42,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
 
     match &cli.command {
-        Some(Command::List) => list(".vscode/tasks.json")?,
+        Some(Command::List(args)) => list(&args.path)?,
         None => {
             println!("No options");
         }
