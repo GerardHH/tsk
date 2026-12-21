@@ -1,0 +1,155 @@
+# Design
+
+This document describes how `tsk` is put together and in which order it
+gets built. It's a working document: update it when a decision changes.
+
+## Goal
+
+Run the tasks in VS Code's `.vscode/tasks.json` from the command line:
+`tsk` shows the tasks it found, the user picks one, picks or types any
+inputs the task needs, and `tsk` runs it.
+
+Later, not now:
+
+- More of VS Code's task features (`dependsOn`, OS overrides, global
+  defaults, user-level tasks).
+- Use from nvim.
+- Packaging for nix.
+- Other task providers, such as navi-style cheatsheets for system-wide
+  tasks, or tasks defined in Lua.
+- History of what was run.
+
+## Command line
+
+| Command                              | What it does                                  |
+| ------------------------------------ | --------------------------------------------- |
+| `tsk`                                | Pick a task, pick its inputs, run it          |
+| `tsk list`                           | Print task labels, one per line               |
+| `tsk show <label>`                   | Print the resolved task, as it will run       |
+| `tsk run <label>`                    | Run a task without prompting                  |
+| `tsk run <label> --input id=value`   | Give an input's value up front                |
+| `tsk run <label> --dry-run`          | Print the command and cwd instead of running  |
+
+Bare `tsk` only chains `list`, the picker and `run` together. Everything
+else is non-interactive, which keeps it easy to test and to call from other
+tools:
+
+- **nvim** can call `tsk list` (later `tsk list --json`), show its own
+  picker, and call `tsk run <label> --input …` with what the user chose.
+  The CLI is the interface, so the nvim side doesn't need to understand
+  `tasks.json`.
+- **fzf previews** can use `tsk show`: `--preview 'tsk show {}'`.
+- **Tests** mostly assert on `--dry-run`: this fixture plus these inputs
+  gives this command in this directory.
+
+`tsk` exits with the task's exit code, so scripts and editors can tell
+whether the task succeeded.
+
+## Pipeline
+
+Each invocation goes through the same steps. They're modules in the
+library, not necessarily subcommands.
+
+1. **Discover**: find `.vscode/tasks.json`. At first only in the current
+   directory, later by walking up from it. The workspace folder is the
+   parent of `.vscode/`.
+2. **Load**: parse the file (JSONC: comments and trailing commas allowed)
+   into types that mirror its schema.
+3. **Select**: choose a task, by label on the command line or through the
+   picker.
+4. **Resolve**: collect the inputs the task uses, substitute variables, and
+   apply defaults such as `options.cwd`.
+5. **Run**: start the process, wait for it, and pass on its exit code.
+
+## The picker
+
+The picker is any program that reads choices on stdin, one per line, and
+prints the chosen one on stdout (the dmenu convention). fzf is the default;
+a flag or environment variable sets another one.
+
+- Users can use `sk`, `fzy`, `gum choose`, `rofi -dmenu` and the like.
+- Tests can set the picker to `head -n1` and exercise the interactive path
+  without a terminal.
+- No picker abstraction in code is needed yet: it's a child process with
+  piped stdin and stdout.
+
+fzf details to handle:
+
+- Exit code 130 means the user cancelled, and 1 means nothing matched.
+  Both mean "do nothing", not an error.
+- Labels can contain spaces and don't have to be unique. Feed the picker
+  `index<TAB>label` and show only the label (`--with-nth=2
+  --delimiter='\t'`), so the selection maps back to a task without parsing
+  the label.
+
+## Inputs
+
+Inputs are declared in the top-level `inputs` array and used as
+`${input:id}` in a task's `command`, `args` or `options`.
+
+| Input type     | How `tsk` handles it                                          |
+| -------------- | ------------------------------------------------------------- |
+| `pickString`   | Through the picker. `options` are strings or `{label, value}` |
+| `promptString` | A line read from the terminal, showing the `default`          |
+| `command`      | Can't run VS Code commands: needs `--input`, or fails clearly |
+
+- Only prompt for inputs the chosen task actually uses.
+- Ask once per input, even when it's used in several places.
+- `--input id=value` skips the prompt for that input, and when not
+  running interactively a missing input is an error.
+- `promptString` with `password: true` should hide what's typed; that can
+  wait.
+
+## Running tasks
+
+- **`"type": "process"`**: run `command` with `args` directly.
+- **`"type": "shell"`**: run `command` through a shell. At first only a
+  `command` string; `args` on shell tasks bring VS Code's quoting rules
+  (the `quoting` field), which come later.
+- **Working directory**: `options.cwd`, defaulting to the workspace folder.
+- **Tasks without a `label`** (provider tasks, such as `npm` tasks with a
+  `script`) are skipped with a warning.
+
+## Code layout
+
+- A library crate (`src/lib.rs`) with a module per pipeline step, and a
+  thin binary (`src/main.rs`) that parses arguments and calls into it.
+  Unit tests live next to the code; integration tests in `tests/` run the
+  built binary against fixture workspaces.
+- Keep two kinds of types apart, once resolving makes the difference real:
+  - **File types** that mirror `tasks.json` as written (optional fields,
+    "string or array", OS overrides).
+  - **`tsk`'s own task**: resolved, with defaults and overrides merged in.
+
+  Other providers later produce the same task from their own files.
+- No provider abstraction until a second provider exists: one
+  implementation isn't enough to design an interface around.
+
+## Milestones
+
+Each one ends in a program that works and does one more thing.
+
+1. **`tsk list`**: read `./.vscode/tasks.json`, parse the JSONC, print the
+   labels.
+2. **`tsk run <label>`**: run a task with no variables, such as
+   `echo hello`, as `process` or plain `shell`, in the current directory.
+   Pass on the exit code; add `--dry-run`.
+3. **Discovery**: walk up from the current directory to find
+   `.vscode/tasks.json`, run tasks in the workspace folder, and give a
+   useful error when there's no file.
+4. **Variables**: `${workspaceFolder}` and `${env:NAME}`, and `options.cwd`.
+5. **Inputs from the command line**: `--input id=value`, with an error for
+   missing ones.
+6. **Interactive `tsk`**: the picker for tasks and `pickString`, a terminal
+   prompt for `promptString`.
+7. **Later**: `dependsOn`, OS overrides, global defaults, `--json` output,
+   history, nix packaging, other providers.
+
+## Open questions
+
+- **Names**: the pipeline steps and subcommands above are working names.
+- **Which shell for `shell` tasks**: `options.shell.executable` when set,
+  otherwise `$SHELL` like VS Code's terminal, or `/bin/sh` for
+  predictability?
+- **Picker configuration**: a flag, an environment variable, a config file,
+  or a combination.
