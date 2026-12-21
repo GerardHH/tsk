@@ -1,0 +1,24 @@
+// Fixture: a tasks file that isn't valid JSONC, so loading it must fail.
+//
+// The file stops after the first task: the closing `]` of "tasks" and the
+// closing `}` of the document are missing, as in a file saved halfway
+// through an edit. That's an error under any of jsonc-parser's options.
+// Smaller mistakes such as a missing comma between two tasks don't work
+// here: `ParseOptions::default()` accepts them (`allow_missing_commas` and
+// the other JSON5-style options default to true).
+//
+// Expected:
+//   exit code: not 0
+//   stdout: empty. The first task is valid and has a label, so if `tsk list`
+//           ever printed labels while parsing instead of after it, "first"
+//           would leak out here before the error
+//   stderr: a parse error (the wording is up to jsonc-parser, so a test
+//           shouldn't match it exactly)
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "first",
+            "type": "shell",
+            "command": "echo first"
+        }

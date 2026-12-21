@@ -1,0 +1,62 @@
+// Fixture: a normal workspace in which every task is fine.
+//
+// The other fixtures are plain .jsonc files, read with `--path`. This one
+// is a whole workspace because some tests depend on where the file is: the
+// default path (`tsk list` run inside workspace/, no `--path`), and later
+// running tasks in the workspace folder (milestone 2), walking up from a
+// subfolder to find .vscode/ (milestone 3) and `${workspaceFolder}`
+// (milestone 4).
+//
+// It lives in workspace/ rather than directly in tests/fixtures/ so that
+// fixtures/ isn't a workspace itself: walking up from any other fixture
+// would find it, and a discovery test could pass without discovery working.
+//
+// It's JSONC on purpose: `//` and `/* */` comments and trailing commas, as
+// VS Code allows them, so a passing test proves tsk accepts more than plain
+// JSON. The tasks also have fields tsk doesn't model yet, which serde must
+// skip rather than reject. Every task only runs `echo`, so running them
+// (milestone 2) has no side effects.
+//
+// Expected:
+//   exit code: 0
+//   stdout: exactly these lines, in file order:
+//             echo (shell)
+//             echo (process)
+//             echo in a subfolder
+//   stderr: empty, since every task has a label
+{
+    // VS Code's current tasks.json format; tsk doesn't read it yet.
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // Runs through a shell, so the whole command line is one string.
+            "label": "echo (shell)",
+            "type": "shell",
+            "command": "echo hello from a shell task",
+            // Fields tsk doesn't model yet.
+            "group": "build",
+            "problemMatcher": [],
+        },
+        {
+            // Runs echo directly, without a shell, with its arguments as a
+            // list.
+            "label": "echo (process)",
+            "type": "process",
+            "command": "echo",
+            "args": ["hello", "from", "a", "process", "task",],
+        },
+        /*
+         * A working directory other than the workspace folder, for when
+         * tsk handles `options.cwd` (milestone 4). Until then it's one more
+         * nested object that serde should skip.
+         */
+        {
+            "label": "echo in a subfolder",
+            "type": "shell",
+            "command": "pwd",
+            "options": {
+                "cwd": "${workspaceFolder}/subfolder",
+            },
+        },
+    ],
+}

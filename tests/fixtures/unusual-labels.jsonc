@@ -1,0 +1,51 @@
+// Fixture: labels that are valid but easy to mishandle.
+//
+// - "build" appears twice. VS Code doesn't require unique labels, so
+//   `tsk list` must print both rather than drop or merge one. Later the
+//   picker has to tell them apart by position (see docs/design.md, "The
+//   picker"), which is why they're two different kinds of task.
+// - Spaces inside a label: one label per line means a space doesn't split it.
+// - Non-ASCII text ("café ☕"): multi-byte UTF-8 should come out unchanged.
+// - An escaped quote: the file says `say \"hi\"`, and the output should be
+//   the decoded `say "hi"`, not the escape sequence.
+//
+// Expected:
+//   exit code: 0
+//   stdout: exactly these lines, in file order:
+//             build
+//             build
+//             run all the tests
+//             café ☕
+//             say "hi"
+//   stderr: empty
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "build",
+            "type": "shell",
+            "command": "echo build with a shell"
+        },
+        {
+            "label": "build",
+            "type": "process",
+            "command": "echo",
+            "args": ["build", "without", "a", "shell"]
+        },
+        {
+            "label": "run all the tests",
+            "type": "shell",
+            "command": "echo run all the tests"
+        },
+        {
+            "label": "café ☕",
+            "type": "shell",
+            "command": "echo café"
+        },
+        {
+            "label": "say \"hi\"",
+            "type": "shell",
+            "command": "echo hi"
+        }
+    ]
+}

@@ -6,13 +6,10 @@
 // task (counting from 1), so an off-by-one or a wrong count shows up here.
 // With the label on the first or last task, those mistakes are easier to miss.
 //
-// Expected, once the warning names the file and the position:
-//   stdout: "first" and "third", one per line
-//   stderr: one warning about task 2 in this file
-//
-// The folder around it is a whole workspace (missing-label/.vscode/), so the
-// same fixture works for a path to the file, a path to the workspace, and
-// later for walking up from missing-label/ to find .vscode/ (milestone 3).
+// Expected:
+//   exit code: 0
+//   stdout: exactly "first" and "third", one per line
+//   stderr: one warning that names this file and task 2
 {
     "version": "2.0.0",
     "tasks": [
@@ -22,10 +19,10 @@
             "command": "echo first"
         },
         {
-            // No label, and not a provider task either: unlike the npm task
-            // in the project's own .vscode/tasks.json, VS Code ignores this
-            // one with an error asking for a label, so it's a real mistake
-            // for the warning to report.
+            // No label, and not a provider task either: provider tasks such
+            // as `"type": "npm"` with a `"script"` don't need one, but VS
+            // Code ignores this one with an error asking for a label, so
+            // it's a real mistake for the warning to report.
             "type": "shell",
             "command": "echo second"
         },

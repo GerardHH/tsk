@@ -1,0 +1,14 @@
+// Fixture: a valid tasks file with no tasks.
+//
+// An empty list isn't an error: VS Code creates files like this, and a user
+// may have removed every task. `tsk list` should print nothing and succeed,
+// so a script that reads its output gets zero lines, not a failure.
+//
+// Expected:
+//   exit code: 0
+//   stdout: empty
+//   stderr: empty (no warnings, since there's no task to warn about)
+{
+    "version": "2.0.0",
+    "tasks": []
+}
