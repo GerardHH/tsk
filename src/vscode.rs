@@ -13,7 +13,7 @@ pub struct TaskFile {
 }
 
 /// A singular task
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, PartialEq)]
 pub struct Task {
     /// The name of the task
     pub label: Option<String>,
