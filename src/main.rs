@@ -15,6 +15,8 @@ struct Cli {
 enum Command {
     /// List discovered tasks
     List(CommonArgs),
+    /// Run specified task
+    Run(RunArgs),
 }
 
 #[derive(Args)]
@@ -24,11 +26,21 @@ struct CommonArgs {
     path: String,
 }
 
+#[derive(Args)]
+struct RunArgs {
+    #[command(flatten)]
+    common_args: CommonArgs,
+
+    /// Task to run
+    label: String,
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let cli = Cli::parse();
 
     match &cli.command {
         Some(Command::List(args)) => tsk::commands::list(&args.path)?,
+        Some(Command::Run(args)) => tsk::commands::run(&args.common_args.path, &args.label)?,
         None => {
             println!("No options");
         }
