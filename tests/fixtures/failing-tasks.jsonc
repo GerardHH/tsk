@@ -1,0 +1,20 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "fail (shell)",
+            "type": "shell",
+            "command": "exit 42",
+        },
+        {
+            // `exit` is a shell built-in, not a program, and a process task
+            // uses its whole `command` as the program's name. So the exit
+            // code comes from running `sh` directly, with the shell code as
+            // its arguments; no shell runs the task itself.
+            "label": "fail (process)",
+            "type": "process",
+            "command": "sh",
+            "args": ["-c", "exit 42"],
+        },
+    ]
+}

@@ -1,0 +1,54 @@
+//! Tests for `tsk run`
+
+mod common;
+
+use common::{fixtures_path, tasks_file, tsk_command};
+use predicates::str::is_empty;
+
+#[test]
+fn running_a_process_task_prints_its_output() {
+    let mut command = tsk_command("run");
+    command.arg("echo (process)");
+    command.current_dir(fixtures_path().join("workspace"));
+    command
+        .assert()
+        .success()
+        .stdout("hello from a process task\n")
+        .stderr(is_empty());
+}
+
+#[test]
+fn failing_process_task_return_code_is_propegated() {
+    let mut command = tsk_command("run");
+    command.arg("fail (process)");
+    command.arg("--path").arg(tasks_file("failing-tasks.jsonc"));
+    command
+        .assert()
+        .code(42)
+        .stdout(is_empty())
+        .stderr(is_empty());
+}
+
+#[test]
+fn running_a_shell_task_prints_its_output() {
+    let mut command = tsk_command("run");
+    command.arg("echo (shell)");
+    command.current_dir(fixtures_path().join("workspace"));
+    command
+        .assert()
+        .success()
+        .stdout("hello from a shell task\n")
+        .stderr(is_empty());
+}
+
+#[test]
+fn failing_shell_task_return_code_is_propegated() {
+    let mut command = tsk_command("run");
+    command.arg("fail (shell)");
+    command.arg("--path").arg(tasks_file("failing-tasks.jsonc"));
+    command
+        .assert()
+        .code(42)
+        .stdout(is_empty())
+        .stderr(is_empty());
+}
