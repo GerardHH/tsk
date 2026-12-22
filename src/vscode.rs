@@ -8,7 +8,7 @@ use std::error::Error;
 #[derive(Debug, Deserialize)]
 pub struct TaskFile {
     /// All the tasks
-    pub tasks: Vec<Task>,
+    pub tasks: Option<Vec<Task>>,
 }
 
 /// A singular task

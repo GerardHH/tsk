@@ -90,3 +90,14 @@ fn path_to_a_dir_fails() {
         .stdout(is_empty())
         .stderr(is_empty().not());
 }
+
+#[test]
+fn tasks_json_without_tasks_do_not_fail() {
+    let mut command = tsk_list_command();
+    command.arg("--path").arg(tasks_file("missing_tasks.jsonc"));
+    command
+        .assert()
+        .success()
+        .stdout(is_empty())
+        .stderr(is_empty());
+}

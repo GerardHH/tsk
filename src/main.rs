@@ -27,7 +27,10 @@ struct CommonArgs {
 
 fn list(path: &str) -> Result<(), Box<dyn Error>> {
     let task_file: vscode::TaskFile = vscode::load(path)?;
-    for (index, task) in task_file.tasks.into_iter().enumerate() {
+    if task_file.tasks.is_none() {
+        return Ok(());
+    }
+    for (index, task) in task_file.tasks.unwrap().into_iter().enumerate() {
         if let Some(label) = task.label {
             println!("{label}");
         } else {
