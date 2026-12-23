@@ -5,16 +5,38 @@ aims to behave the same way; what `tsk` does about each point, and when, is
 in [design.md](design.md). Add to this file when you look up more, and link
 the lines you read.
 
-Sources, both at VS Code commit [`c5729b1`][commit]:
+Sources, all at VS Code commit [`c5729b1`][commit]:
 
 - [`taskConfiguration.ts`][parser]: the parser that turns the file into
   tasks. This is what VS Code actually does.
 - [`jsonSchema_v2.ts`][schema]: the JSON schema the editor checks the file
   against. The [schema appendix] in the docs is a readable version of its
   custom-task part.
+- [`abstractTaskService.ts`][task-service]: the task service, which loads
+  the files and runs tasks.
 
-The two don't always agree: the schema decides what the editor underlines,
-the parser decides what runs. Where they differ, go by the parser.
+The parser and the schema don't always agree: the schema decides what the
+editor underlines, the parser decides what runs. Where they differ, go by
+the parser.
+
+## `version`
+
+Everything below is about version 2.0.0, which is the only version VS
+Code still supports.
+
+- The parser knows `"0.1.0"` and `"2.0.0"`. A missing `version`, or any
+  other value, is read as 2.0.0 ([`JsonSchemaVersion.from`][version-from]).
+  The schema only allows `"2.0.0"` ([lines 364-368][schema-version]), so
+  the editor underlines anything else, but the file still loads.
+- Version 0.1.0 has been removed. When VS Code finds a 0.1.0 file, it
+  rewrites it as 2.0.0 and offers a diff to review
+  ([lines 4048-4049][upgrade-message]). It doesn't run 0.1.0 tasks as
+  they are.
+- The two versions don't mean the same thing. In 0.1.0, for example, the
+  file usually has one root `command` (such as `gulp`), and each task's
+  label is added to its `args` (`suppressTaskName` is off by default). A
+  0.1.0 file read as 2.0.0 can run a different command than its author
+  meant.
 
 ## Problems are per task
 
@@ -130,3 +152,7 @@ How `command` and `args` become a process depends on the type:
 [schema-depends-on]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L76-L97
 [schema-depends-order]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L99-L108
 [depends-on-globals]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1649-L1653
+[task-service]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts
+[version-from]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1978-L1997
+[schema-version]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L364-L368
+[upgrade-message]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts#L4048-L4049
