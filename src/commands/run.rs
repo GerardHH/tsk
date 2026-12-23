@@ -46,9 +46,11 @@ mod tests {
             tasks: vec![
                 Task {
                     label: Some("first task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("second task".to_string()),
+                    ..Default::default()
                 },
             ],
         };
@@ -64,12 +66,15 @@ mod tests {
             tasks: vec![
                 Task {
                     label: Some("first task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("second task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("third task".to_string()),
+                    ..Default::default()
                 },
             ],
         };
@@ -85,12 +90,15 @@ mod tests {
             tasks: vec![
                 Task {
                     label: Some("first task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("second task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("third task".to_string()),
+                    ..Default::default()
                 },
             ],
         };
@@ -107,9 +115,11 @@ mod tests {
             tasks: vec![
                 Task {
                     label: Some("duplicate task".to_string()),
+                    ..Default::default()
                 },
                 Task {
                     label: Some("duplicate task".to_string()),
+                    ..Default::default()
                 },
             ],
         };
@@ -125,10 +135,16 @@ mod tests {
             tasks: vec![
                 Task {
                     label: Some("first task".to_string()),
+                    ..Default::default()
                 },
-                Task { label: None },
+                Task {
+                    label: None,
+                    ..Default::default()
+                },
                 Task {
                     label: Some("third task".to_string()),
+                    command: None,
+                    args: [].to_vec(),
                 },
             ],
         };

@@ -21,10 +21,17 @@ impl std::str::FromStr for TaskFile {
 }
 
 /// A singular task
-#[derive(Debug, Deserialize, PartialEq)]
+#[derive(Debug, Default, Deserialize, PartialEq)]
 pub struct Task {
     /// The name of the task
+    /// Even though this field is optional, when missing this task cannot be selected or shown.
     pub label: Option<String>,
+    /// The command that will be executed.
+    /// Even though field is optional, it is required when this task is selected to be run.
+    pub command: Option<String>,
+    /// The arguments that will be passed to `command`.
+    #[serde(default)]
+    pub args: Vec<String>,
 }
 
 /// Load `VSCode`s tasks.json into `TaskFile`.
@@ -58,10 +65,12 @@ mod tests {
             task_file.tasks,
             vec![
                 Task {
-                    label: Some("first".to_string())
+                    label: Some("first".to_string()),
+                    ..Default::default()
                 },
                 Task {
-                    label: Some("second".to_string())
+                    label: Some("second".to_string()),
+                    ..Default::default()
                 }
             ]
         );
@@ -92,13 +101,21 @@ mod tests {
             task_file.tasks,
             vec![
                 Task {
-                    label: Some("first".to_string())
+                    label: Some("first".to_string()),
+                    ..Default::default()
                 },
-                Task { label: None },
                 Task {
-                    label: Some("third".to_string())
+                    label: None,
+                    ..Default::default()
                 },
-                Task { label: None },
+                Task {
+                    label: Some("third".to_string()),
+                    ..Default::default()
+                },
+                Task {
+                    label: None,
+                    ..Default::default()
+                },
             ]
         );
     }
@@ -137,7 +154,8 @@ mod tests {
         assert_eq!(
             task_file.tasks,
             vec![Task {
-                label: Some("task".to_string())
+                label: Some("task".to_string()),
+                ..Default::default()
             }]
         );
     }
@@ -181,5 +199,81 @@ mod tests {
         .parse::<TaskFile>();
 
         assert!(task_file.is_err());
+    }
+
+    #[test]
+    fn task_with_command() {
+        let task_file: TaskFile = r#"{
+            "tasks": [
+                {
+                    "label": "command task",
+                    "command": "echo hello",
+                }
+            ]
+        }"#
+        .parse()
+        .unwrap();
+
+        assert_eq!(
+            task_file.tasks,
+            vec![Task {
+                label: Some("command task".to_string()),
+                command: Some("echo hello".to_string()),
+                ..Default::default()
+            }]
+        );
+    }
+
+    #[test]
+    fn task_with_args() {
+        let task_file: TaskFile = r#"{
+            "tasks": [
+                {
+                    "label": "command task",
+                    "args": [
+                        "echo",
+                        "hello",
+                    ],
+                }
+            ]
+        }"#
+        .parse()
+        .unwrap();
+
+        assert_eq!(
+            task_file.tasks,
+            vec![Task {
+                label: Some("command task".to_string()),
+                args: vec!["echo".to_string(), "hello".to_string()],
+                ..Default::default()
+            }]
+        );
+    }
+
+    #[test]
+    fn task_with_both_command_and_args() {
+        let task_file: TaskFile = r#"{
+            "tasks": [
+                {
+                    "label": "command with args",
+                    "command": "echo",
+                    "args": [
+                        "hello",
+                        "world",
+                    ],
+                }
+            ]
+        }"#
+        .parse()
+        .unwrap();
+
+        assert_eq!(
+            task_file.tasks,
+            vec![Task {
+                label: Some("command with args".to_string()),
+                command: Some("echo".to_string()),
+                args: vec!["hello".to_string(), "world".to_string()]
+            }]
+        );
     }
 }
