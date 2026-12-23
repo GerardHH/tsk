@@ -44,7 +44,67 @@ pub fn load(path: &str) -> Result<TaskFile, Box<dyn Error>> {
 
 #[cfg(test)]
 mod tests {
+    use jsonc_parser::errors::{ParseError, ParseErrorKind};
+
     use super::*;
+
+    use std::{assert_matches, borrow::ToOwned, fmt::Debug};
+
+    #[track_caller]
+    fn assert_shape_error<T>(result: Result<T, Box<dyn Error>>)
+    where
+        T: Debug,
+    {
+        assert!(matches!(
+            result
+                .unwrap_err()
+                .downcast_ref::<ParseError>()
+                .expect("error should be a jsonc_parser ParseError")
+                .kind(),
+            ParseErrorKind::Custom(_)
+        ));
+    }
+
+    #[track_caller]
+    fn assert_syntax_error<T>(result: Result<T, Box<dyn Error>>)
+    where
+        T: Debug,
+    {
+        assert_matches!(
+            result
+                .unwrap_err()
+                .downcast_ref::<ParseError>()
+                .expect("error should be a jsonc_parser ParseError")
+                .kind(),
+            ParseErrorKind::UnterminatedObject
+        );
+    }
+
+    fn make_labeled_tasks(labels: &[Option<&str>]) -> Vec<Task> {
+        labels
+            .iter()
+            .map(|label| Task {
+                label: label.map(ToOwned::to_owned),
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    fn parse_task(task: &str) -> Result<Task, Box<dyn Error>> {
+        Ok(format!(
+            r#"{{
+                "tasks": [
+                    {task}
+                ],
+            }}"#
+        )
+        .parse::<TaskFile>()?
+        .tasks
+        .pop()
+        .ok_or_else(|| {
+            format!("After successful parse, task '{task}' still resulted in no Task")
+        })?)
+    }
 
     #[test]
     fn task_file_with_two_tasks() {
@@ -63,16 +123,7 @@ mod tests {
 
         assert_eq!(
             task_file.tasks,
-            vec![
-                Task {
-                    label: Some("first".to_string()),
-                    ..Default::default()
-                },
-                Task {
-                    label: Some("second".to_string()),
-                    ..Default::default()
-                }
-            ]
+            make_labeled_tasks(&[Some("first"), Some("second")])
         );
     }
 
@@ -99,24 +150,7 @@ mod tests {
 
         assert_eq!(
             task_file.tasks,
-            vec![
-                Task {
-                    label: Some("first".to_string()),
-                    ..Default::default()
-                },
-                Task {
-                    label: None,
-                    ..Default::default()
-                },
-                Task {
-                    label: Some("third".to_string()),
-                    ..Default::default()
-                },
-                Task {
-                    label: None,
-                    ..Default::default()
-                },
-            ]
+            make_labeled_tasks(&[Some("first"), None, Some("third"), None])
         );
     }
 
@@ -151,13 +185,7 @@ mod tests {
         .parse()
         .unwrap();
 
-        assert_eq!(
-            task_file.tasks,
-            vec![Task {
-                label: Some("task".to_string()),
-                ..Default::default()
-            }]
-        );
+        assert_eq!(task_file.tasks, make_labeled_tasks(&[Some("task")]));
     }
 
     #[test]
@@ -169,7 +197,7 @@ mod tests {
         }"#
         .parse::<TaskFile>();
 
-        assert!(task_file.is_err());
+        assert_shape_error(task_file);
     }
 
     #[test]
@@ -181,14 +209,14 @@ mod tests {
         }"#
         .parse::<TaskFile>();
 
-        assert!(task_file.is_err());
+        assert_shape_error(task_file);
     }
 
     #[test]
     fn task_file_with_no_content_fails() {
         let task_file = "".parse::<TaskFile>();
 
-        assert!(task_file.is_err());
+        assert_shape_error(task_file);
     }
 
     #[test]
@@ -198,82 +226,65 @@ mod tests {
         "#
         .parse::<TaskFile>();
 
-        assert!(task_file.is_err());
+        assert_syntax_error(task_file);
     }
 
     #[test]
     fn task_with_command() {
-        let task_file: TaskFile = r#"{
-            "tasks": [
-                {
-                    "label": "command task",
-                    "command": "echo hello",
-                }
-            ]
-        }"#
-        .parse()
-        .unwrap();
+        let task = parse_task(r#"{"command": "echo hello",}"#).unwrap();
 
         assert_eq!(
-            task_file.tasks,
-            vec![Task {
-                label: Some("command task".to_string()),
+            task,
+            Task {
                 command: Some("echo hello".to_string()),
                 ..Default::default()
-            }]
+            }
+        );
+    }
+
+    #[test]
+    fn task_with_command_missing() {
+        let task = parse_task("{}").unwrap();
+
+        assert_eq!(
+            task,
+            Task {
+                command: None,
+                ..Default::default()
+            }
         );
     }
 
     #[test]
     fn task_with_args() {
-        let task_file: TaskFile = r#"{
-            "tasks": [
-                {
-                    "label": "command task",
-                    "args": [
-                        "echo",
-                        "hello",
-                    ],
-                }
-            ]
-        }"#
-        .parse()
-        .unwrap();
+        let task = parse_task(r#"{"args": [ "echo", "hello" ], }"#).unwrap();
 
         assert_eq!(
-            task_file.tasks,
-            vec![Task {
-                label: Some("command task".to_string()),
+            task,
+            Task {
                 args: vec!["echo".to_string(), "hello".to_string()],
                 ..Default::default()
-            }]
+            }
         );
     }
 
     #[test]
-    fn task_with_both_command_and_args() {
-        let task_file: TaskFile = r#"{
-            "tasks": [
-                {
-                    "label": "command with args",
-                    "command": "echo",
-                    "args": [
-                        "hello",
-                        "world",
-                    ],
-                }
-            ]
-        }"#
-        .parse()
-        .unwrap();
+    fn task_with_args_missing() {
+        let task = parse_task("{}").unwrap();
 
         assert_eq!(
-            task_file.tasks,
-            vec![Task {
-                label: Some("command with args".to_string()),
-                command: Some("echo".to_string()),
-                args: vec!["hello".to_string(), "world".to_string()]
-            }]
+            task,
+            Task {
+                args: vec![],
+                ..Default::default()
+            }
         );
+    }
+
+    #[test]
+    fn task_with_wrong_args_type() {
+        let task = parse_task(r#"{"args": { "echo", "hello", }, }"#);
+
+        assert_shape_error(task);
     }
 }
