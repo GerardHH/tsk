@@ -114,6 +114,10 @@ Things worth knowing before suggesting designs:
 - **Where files live.** Workspace tasks are in `.vscode/tasks.json` (found by
   walking up from the current directory); user-level tasks live in VS Code's
   config directory, which differs per OS.
+- **What VS Code actually does** is recorded in `docs/tasks-json.md`,
+  checked against its source with links to the lines. Read it before
+  answering a question about `tasks.json` from memory, and add to it when
+  you look something up in VS Code's source.
 - References: [Tasks docs](https://code.visualstudio.com/docs/debugtest/tasks)
   and the [tasks.json schema appendix](https://code.visualstudio.com/docs/reference/tasks-appendix),
   which lists the full shape as TypeScript interfaces.

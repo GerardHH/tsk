@@ -3,6 +3,11 @@
 This document describes how `tsk` is put together and in which order it
 gets built. It's a working document: update it when a decision changes.
 
+What VS Code itself does with `tasks.json` (which fields are required,
+how `command`, `args` and `dependsOn` combine) is in
+[tasks-json.md](tasks-json.md). That file holds facts about VS Code; this
+one holds what `tsk` does about them.
+
 ## Goal
 
 Run the tasks in VS Code's `.vscode/tasks.json` from the command line:
@@ -102,13 +107,28 @@ Inputs are declared in the top-level `inputs` array and used as
 
 ## Running tasks
 
-- **`"type": "process"`**: run `command` with `args` directly.
+- **`"type": "process"`**, or no `type`: run `command` with `args`
+  directly, each entry of `args` as one argument.
 - **`"type": "shell"`**: run `command` through a shell. At first only a
   `command` string; `args` on shell tasks bring VS Code's quoting rules
   (the `quoting` field), which come later.
 - **Working directory**: `options.cwd`, defaulting to the workspace folder.
 - **Tasks without a `label`** (provider tasks, such as `npm` tasks with a
   `script`) are skipped with a warning.
+- **Problems are per task, and show up when the task is run.** Like VS
+  Code, `tsk` loads a file even when some of its tasks are broken:
+  `tsk list` still lists the others, and `tsk run <label>` fails with an
+  error naming the task and what's wrong with it.
+- **No `command`**: an error when that task is run. `args` alone aren't a
+  command, because there's nothing to pass them to.
+- **`dependsOn`**: until it's supported (milestone 7), `tsk run` on a task
+  with `dependsOn` fails with "not supported yet", even when the task has
+  its own `command`. Running only the `command` would silently skip what
+  the task depends on, such as a build step.
+- **Where the command comes from**: at first only the task's own `command`
+  and `args`. The task's OS section and the root's `command` and `args`
+  come later; [tasks-json.md](tasks-json.md#command-and-args) has the
+  order VS Code merges them in.
 
 ## Code layout
 
@@ -120,6 +140,13 @@ Inputs are declared in the top-level `inputs` array and used as
   - **File types** that mirror `tasks.json` as written (optional fields,
     "string or array", OS overrides).
   - **`tsk`'s own task**: resolved, with defaults and overrides merged in.
+
+  Turning a file task into `tsk`'s own task is the one place that merges
+  the sources of a command and checks the rules, and it can fail. It
+  happens for the task being run, not for the whole file, which keeps
+  problems per task. Afterwards, the code that starts the process only
+  gets tasks that have a command: `tsk`'s task has a `command`, not an
+  optional one.
 
   Other providers later produce the same task from their own files.
 - No provider abstraction until a second provider exists: one
@@ -133,7 +160,8 @@ Each one ends in a program that works and does one more thing.
    labels.
 2. **`tsk run <label>`**: run a task with no variables, such as
    `echo hello`, as `process` or plain `shell`, in the current directory.
-   Pass on the exit code; add `--dry-run`.
+   Pass on the exit code; add `--dry-run`. A task without a `command`, or
+   with `dependsOn`, fails with an error naming it.
 3. **Discovery**: walk up from the current directory to find
    `.vscode/tasks.json`, run tasks in the workspace folder, and give a
    useful error when there's no file.

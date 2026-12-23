@@ -1,0 +1,132 @@
+# How VS Code reads `tasks.json`
+
+What VS Code does with a `tasks.json`, found by reading its source. `tsk`
+aims to behave the same way; what `tsk` does about each point, and when, is
+in [design.md](design.md). Add to this file when you look up more, and link
+the lines you read.
+
+Sources, both at VS Code commit [`c5729b1`][commit]:
+
+- [`taskConfiguration.ts`][parser]: the parser that turns the file into
+  tasks. This is what VS Code actually does.
+- [`jsonSchema_v2.ts`][schema]: the JSON schema the editor checks the file
+  against. The [schema appendix] in the docs is a readable version of its
+  custom-task part.
+
+The two don't always agree: the schema decides what the editor underlines,
+the parser decides what runs. Where they differ, go by the parser.
+
+## Problems are per task
+
+A task that breaks one of the rules below is reported in the Tasks output
+panel and skipped; the other tasks in the file still load. So one broken
+task doesn't stop the rest from being listed or run.
+
+## Two kinds of task
+
+- **Custom tasks** have `"type": "shell"`, `"type": "process"`, or no
+  `type` at all ([`isCustomTask`][is-custom]). Without a `type`, a task
+  runs as a process ([`fillDefaults`][default-runtime]).
+- **Configured tasks** have any other `type`, such as `npm` or `cargo`.
+  They adjust a task that an extension provides, and only that extension
+  knows how to run it. `tsk` can't run them.
+
+## `label`
+
+- **Custom tasks: required.** The schema lists it as required
+  ([line 512][schema-label]), and the parser skips a custom task without
+  a string `label` (or the deprecated `taskName`) with "Error: a task must
+  provide a label property. The task will be ignored."
+  ([lines 1579-1586][custom-label]). `"label": null` counts as missing.
+- **Configured tasks: optional.** Without one, VS Code makes one up from
+  the `type` and the value of the first property that task type requires:
+  `{ "type": "npm", "script": "build" }` is shown as `npm: build`
+  ([lines 1543-1557][configured-label]).
+
+## `command` and `args`
+
+What they can hold, per the schema:
+
+- `command` ([lines 272-323][schema-command]): a string, an array of
+  strings (joined with spaces), or `{ "value": …, "quoting": … }`.
+- `args` ([lines 325-357][schema-args]): an array of strings or of
+  `{ "value": …, "quoting": … }` objects. `quoting` (`escape`, `strong`,
+  `weak`) only matters for shell tasks.
+
+A custom task's command is put together from up to three places, in this
+order:
+
+1. **The task's own** `command` and `args`.
+2. **The task's OS section** for the current platform (`windows`, `linux`,
+   `osx`). Its `command` replaces the task's, and its `args` replace the
+   task's `args`, they don't add to them
+   ([`CommandConfiguration.from`][os-section] and
+   [`assignProperties`][assign-properties]).
+3. **The root of the file.** `command` and `args` at the top level (and in
+   the top level's own OS section) are a fallback: they're used only when
+   the task still has no `command` after steps 1 and 2. Then the root's
+   `args` come first and the task's `args` follow
+   ([`fillGlobals`][fill-globals]). The old `"suppressTaskName": false`
+   also puts the task's label between them; in version 2.0.0 it's off by
+   default ([lines 1183-1185][suppress-task-name]).
+
+After that merge, VS Code checks each task. One that ends up with neither
+a `command` nor a `dependsOn` is skipped with "the task neither specifies
+a command nor a dependsOn property" ([lines 1785-1792][check]):
+
+| `command` | `dependsOn` | What happens                                   |
+| --------- | ----------- | ---------------------------------------------- |
+| set       | missing     | Runs `command` with `args` (none if missing)   |
+| set       | non-empty   | Runs the `dependsOn` tasks and the `command`   |
+| missing   | non-empty   | Compound task: runs only the `dependsOn` tasks |
+| missing   | missing     | Skipped with an error, whatever `args` holds   |
+
+`args` on their own are never enough: without a `command` there's nothing
+to pass them to. An empty `dependsOn` array counts as missing.
+
+How `command` and `args` become a process depends on the type:
+
+- **`process`**: `command` is the program, and each entry of `args` is one
+  argument, passed as is. No shell is involved.
+- **`shell`**: VS Code builds one command line from `command` and `args`
+  for the shell, quoting each argument according to its `quoting`.
+
+## `dependsOn` and `dependsOrder`
+
+- `dependsOn` ([lines 76-97][schema-depends-on]) is a label, a task
+  identifier object (`{ "type": "npm", "script": "build" }`, for configured
+  tasks), or an array of either.
+- `dependsOrder` ([lines 99-108][schema-depends-order]) is `parallel` (the
+  default) or `sequence`. It applies only to the task's direct
+  dependencies, not to their dependencies.
+- A task with `dependsOn` but no `command` of its own doesn't take the
+  root's `command` ([lines 1649-1653][depends-on-globals]), so a root
+  `command` doesn't turn a compound task into one that runs a command.
+
+## Not looked up yet
+
+- When a task has both `dependsOn` and a `command`: does the `command` run
+  after all the dependencies finish, and what happens when one fails?
+- How exactly a shell task's command line is quoted, and which shell runs
+  it (the task system, not the parser, does this).
+- What happens to a file that isn't valid JSONC.
+
+[commit]: https://github.com/microsoft/vscode/commit/c5729b10dcc60970b844987fc751a831d0e7ae3b
+[parser]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts
+[schema]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts
+[schema appendix]: https://code.visualstudio.com/docs/reference/tasks-appendix
+[is-custom]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1736-L1740
+[default-runtime]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1173-L1175
+[schema-label]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L512
+[custom-label]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1579-L1586
+[configured-label]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1543-L1557
+[schema-command]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L272-L323
+[schema-args]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L325-L357
+[os-section]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1027-L1042
+[assign-properties]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1108-L1128
+[fill-globals]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1135-L1160
+[suppress-task-name]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1183-L1185
+[check]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1785-L1792
+[schema-depends-on]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L76-L97
+[schema-depends-order]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L99-L108
+[depends-on-globals]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1649-L1653
