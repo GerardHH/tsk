@@ -14,6 +14,8 @@ Sources, all at VS Code commit [`c5729b1`][commit]:
   custom-task part.
 - [`abstractTaskService.ts`][task-service]: the task service, which loads
   the files and runs tasks.
+- [`terminalTaskSystem.ts`][task-system]: starts a task's process or
+  shell in a terminal.
 
 The parser and the schema don't always agree: the schema decides what the
 editor underlines, the parser decides what runs. Where they differ, go by
@@ -109,9 +111,21 @@ to pass them to. An empty `dependsOn` array counts as missing.
 How `command` and `args` become a process depends on the type:
 
 - **`process`**: `command` is the program, and each entry of `args` is one
-  argument, passed as is. No shell is involved.
+  argument, passed as is, without quoting ([lines 1347-1354][process-launch]).
+  No shell is involved.
+  - The whole `command` string is the program's name, after variables are
+    substituted. VS Code never splits it at spaces: `"command": "echo hello"`
+    with no `args` looks for a program named `echo hello`, and fails to
+    start. On Windows VS Code looks the name up on `PATH` (including a
+    `PATH` set in `options.env`) and otherwise takes it relative to the
+    `cwd` ([lines 764-793][process-name], [`_resolveAndFindExecutable`][find-executable]).
+  - A `command` that contains its arguments only works on `shell` tasks,
+    where the shell splits it.
 - **`shell`**: VS Code builds one command line from `command` and `args`
-  for the shell, quoting each argument according to its `quoting`.
+  for the shell ([`_buildShellCommandLine`][shell-command-line]), quoting
+  each argument according to its `quoting`. The shell is the default
+  terminal profile's ([line 1233][shell-default]), unless the task sets
+  `options.shell.executable` ([lines 1241-1249][shell-option]).
 
 ## `dependsOn` and `dependsOrder`
 
@@ -129,8 +143,9 @@ How `command` and `args` become a process depends on the type:
 
 - When a task has both `dependsOn` and a `command`: does the `command` run
   after all the dependencies finish, and what happens when one fails?
-- How exactly a shell task's command line is quoted, and which shell runs
-  it (the task system, not the parser, does this).
+- How exactly a shell task's command line is quoted
+  ([`_buildShellCommandLine`][shell-command-line] does it), and which
+  arguments, such as `-c`, the shell gets.
 - What happens to a file that isn't valid JSONC.
 
 [commit]: https://github.com/microsoft/vscode/commit/c5729b10dcc60970b844987fc751a831d0e7ae3b
@@ -153,6 +168,13 @@ How `command` and `args` become a process depends on the type:
 [schema-depends-order]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L99-L108
 [depends-on-globals]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1649-L1653
 [task-service]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts
+[task-system]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts
+[process-launch]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1347-L1354
+[process-name]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L764-L793
+[find-executable]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L687-L700
+[shell-command-line]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1613
+[shell-default]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1233
+[shell-option]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1241-L1249
 [version-from]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1978-L1997
 [schema-version]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L364-L368
 [upgrade-message]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts#L4048-L4049
