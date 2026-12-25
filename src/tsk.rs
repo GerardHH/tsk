@@ -13,10 +13,12 @@ pub struct Tsk {
     pub args: Vec<String>,
 }
 
-impl From<&Tsk> for Command {
-    fn from(task: &Tsk) -> Self {
-        let mut command = Command::new(&task.program);
-        command.args(&task.args);
+impl Tsk {
+    /// Create a `std::process::Command` based on the content of `Tsk`.
+    #[must_use]
+    pub fn command(&self) -> Command {
+        let mut command = Command::new(&self.program);
+        command.args(&self.args);
         command
     }
 }
@@ -29,26 +31,28 @@ mod tests {
 
     #[test]
     fn tsk_into_command_with_name_program_args_converts() {
-        let converted = Command::from(Tsk {
+        let command = Tsk {
             name: "print hallo".to_string(),
             program: "echo".to_string(),
             args: vec!["hallo".to_string(), "world".to_string()],
-        });
+        }
+        .command();
 
-        assert_eq!(converted.get_program(), "echo");
-        let args: Vec<&OsStr> = converted.get_args().collect();
+        assert_eq!(command.get_program(), "echo");
+        let args: Vec<&OsStr> = command.get_args().collect();
         assert_eq!(args, &["hallo", "world"]);
     }
 
     #[test]
     fn tsk_into_command_without_args_converts_without_args() {
-        let converted = Command::from(Tsk {
+        let command = Tsk {
             program: "echo".to_string(),
             ..Default::default()
-        });
+        }
+        .command();
 
-        assert_eq!(converted.get_program(), "echo");
-        let args: Vec<&OsStr> = converted.get_args().collect();
+        assert_eq!(command.get_program(), "echo");
+        let args: Vec<&OsStr> = command.get_args().collect();
         assert_eq!(args, [] as [&OsStr; 0]);
     }
 }
