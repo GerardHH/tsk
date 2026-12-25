@@ -2,9 +2,11 @@
 
 use jsonc_parser::{ParseOptions, parse_to_serde_value};
 use serde::Deserialize;
-use std::error::Error;
+use std::{error::Error, fmt};
 
-/// The root tasks.json document
+use crate::tsk::Tsk;
+
+/// The root `VSCode`s tasks.json document
 #[derive(Debug, Deserialize)]
 pub struct TaskFile {
     /// All the tasks
@@ -20,7 +22,7 @@ impl std::str::FromStr for TaskFile {
     }
 }
 
-/// A singular task
+/// A singular `VSCode` task
 #[derive(Debug, Default, Deserialize, PartialEq)]
 pub struct Task {
     /// The name of the task
@@ -32,6 +34,47 @@ pub struct Task {
     /// The arguments that will be passed to `command`.
     #[serde(default)]
     pub args: Vec<String>,
+}
+
+/// The types of errors that can occur when converting `Task` into `Tsk`.
+#[derive(Debug)]
+pub enum ConversionError {
+    /// `Task` is missing the `label` field.
+    MissingLabel,
+    /// `Task` is missing the `command` field.
+    MissingCommand {
+        /// Holds the label of the offending task.
+        label: String,
+    },
+}
+
+impl fmt::Display for ConversionError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            ConversionError::MissingLabel => write!(f, "missing label"),
+            ConversionError::MissingCommand { label } => {
+                write!(f, "missing command for task '{label}'")
+            }
+        }
+    }
+}
+
+impl Error for ConversionError {}
+
+impl TryFrom<Task> for Tsk {
+    type Error = ConversionError;
+
+    fn try_from(task: Task) -> Result<Self, Self::Error> {
+        let label = task.label.ok_or(ConversionError::MissingLabel)?;
+        let Some(command) = task.command else {
+            return Err(ConversionError::MissingCommand { label });
+        };
+        Ok(Tsk {
+            name: label,
+            program: command,
+            args: task.args,
+        })
+    }
 }
 
 /// Load `VSCode`s tasks.json into `TaskFile`.
@@ -286,5 +329,77 @@ mod tests {
         let task = parse_task(r#"{"args": { "echo", "hello", }, }"#);
 
         assert_shape_error(task);
+    }
+
+    #[test]
+    fn task_into_tsk_with_label_command_args_converts() {
+        let expected = Tsk {
+            name: "print hallo".to_string(),
+            program: "echo".to_string(),
+            args: vec!["hallo".to_string(), "world".to_string()],
+        };
+        let converted = Tsk::try_from(Task {
+            label: Some("print hallo".to_string()),
+            command: Some("echo".to_string()),
+            args: vec!["hallo".to_string(), "world".to_string()],
+        })
+        .unwrap();
+
+        assert_eq!(expected, converted);
+    }
+
+    #[test]
+    fn task_into_tsk_with_label_command_converts() {
+        let expected = Tsk {
+            name: "print hallo".to_string(),
+            program: "echo".to_string(),
+            ..Default::default()
+        };
+        let converted = Tsk::try_from(Task {
+            label: Some("print hallo".to_string()),
+            command: Some("echo".to_string()),
+            ..Default::default()
+        })
+        .unwrap();
+
+        assert_eq!(expected, converted);
+    }
+
+    #[test]
+    fn task_into_tsk_with_label_args_fails_conversion() {
+        let converted = Tsk::try_from(Task {
+            label: Some("print hallo".to_string()),
+            args: vec!["hallo".to_string(), "world".to_string()],
+            ..Default::default()
+        });
+
+        assert_matches!(converted, Err(ConversionError::MissingCommand{label}) if label == "print hallo");
+    }
+
+    #[test]
+    fn task_into_tsk_with_label_fails_conversion() {
+        let converted = Tsk::try_from(Task {
+            label: Some("print hallo".to_string()),
+            ..Default::default()
+        });
+
+        assert_matches!(converted, Err(ConversionError::MissingCommand{label}) if label == "print hallo");
+    }
+
+    #[test]
+    fn task_into_tsk_with_command_fails_conversion() {
+        let converted = Tsk::try_from(Task {
+            command: Some("echo hallo".to_string()),
+            ..Default::default()
+        });
+
+        assert_matches!(converted, Err(ConversionError::MissingLabel));
+    }
+
+    #[test]
+    fn task_into_tsk_with_nothing_fails_conversion() {
+        let converted = Tsk::try_from(Task::default());
+
+        assert_matches!(converted, Err(ConversionError::MissingLabel));
     }
 }
