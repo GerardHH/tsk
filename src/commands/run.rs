@@ -1,8 +1,14 @@
 //! Support for the `tsk run` command
 
-use std::error::Error;
+use std::{
+    error::Error,
+    process::{Command, ExitStatus},
+};
 
-use crate::vscode::{Task, TaskFile, load};
+use crate::{
+    tsk::Tsk,
+    vscode::{Task, TaskFile, load},
+};
 
 /// Run a task with `label` in task file found at `path`.
 ///
@@ -10,14 +16,20 @@ use crate::vscode::{Task, TaskFile, load};
 ///
 /// # Errors
 /// - Errors from `vscode::load`.
+/// - Errors from `Tsk::TryFrom<Task>` as `vscode::ConversionError`.
+/// - Errors from `Command::status` as `io::Error`.
 /// - When task with `label` cannot be found in tasks file found at `path`.
-pub fn run(path: &str, label: &str) -> Result<(), Box<dyn Error>> {
-    println!("{path} -> {label}");
+/// - When task with `label` was terminated by signal.
+///
+/// # Returns
+/// The `ExitStatus` of the task with `label` from `path`.
+pub fn run(path: &str, label: &str) -> Result<ExitStatus, Box<dyn Error>> {
     let task_file = load(path)?;
-    let task = find_task(&task_file, label)
-        .ok_or_else(|| format!("Could not find '{label}' in '{path}'"))?;
-    println!("Found task: {task:?}");
-    Ok(())
+    let task: Tsk = find_task(&task_file, label)
+        .ok_or_else(|| format!("error: could not find '{label}' in '{path}'"))?
+        .clone()
+        .try_into()?;
+    Ok(Command::from(&task).status()?)
 }
 
 fn find_task<'a>(task_file: &'a TaskFile, label: &str) -> Option<&'a Task> {

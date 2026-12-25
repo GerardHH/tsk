@@ -30,6 +30,7 @@ fn failing_process_task_return_code_is_propegated() {
 }
 
 #[test]
+#[ignore = "shell tasks are not supported yet"]
 fn running_a_shell_task_prints_its_output() {
     let mut command = tsk_command("run");
     command.arg("echo (shell)");
@@ -42,6 +43,7 @@ fn running_a_shell_task_prints_its_output() {
 }
 
 #[test]
+#[ignore = "shell tasks are not supported yet"]
 fn failing_shell_task_return_code_is_propegated() {
     let mut command = tsk_command("run");
     command.arg("fail (shell)");

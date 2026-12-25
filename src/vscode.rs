@@ -23,7 +23,7 @@ impl std::str::FromStr for TaskFile {
 }
 
 /// A singular `VSCode` task
-#[derive(Debug, Default, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 pub struct Task {
     /// The name of the task
     /// Even though this field is optional, when missing this task cannot be selected or shown.
