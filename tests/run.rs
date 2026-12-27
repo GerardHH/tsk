@@ -3,7 +3,7 @@
 mod common;
 
 use common::{fixtures_path, tasks_file, tsk_command};
-use predicates::str::is_empty;
+use predicates::str::{contains, is_empty};
 
 #[test]
 fn running_a_process_task_prints_its_output() {
@@ -15,6 +15,20 @@ fn running_a_process_task_prints_its_output() {
         .success()
         .stdout("hello from a process task\n")
         .stderr(is_empty());
+}
+
+#[test]
+fn trying_a_process_task_that_doesnt_exist_fails() {
+    let mut command = tsk_command("run");
+    command.arg("no exist");
+    command.current_dir(fixtures_path().join("workspace"));
+    command
+        .assert()
+        .code(1)
+        .stdout(is_empty())
+        .stderr(contains(".vscode/tasks.json"))
+        .stderr(contains("no exist"))
+        .stderr(contains("could not find task"));
 }
 
 #[test]
