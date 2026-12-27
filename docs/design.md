@@ -113,6 +113,22 @@ Inputs are declared in the top-level `inputs` array and used as
   `command` string; `args` on shell tasks bring VS Code's quoting rules
   (the `quoting` field), which come later.
 - **Working directory**: `options.cwd`, defaulting to the workspace folder.
+  Two things to settle when `tsk` first sets it (`Command::current_dir`,
+  from milestone 3 on):
+  - **A missing directory looks like a missing program.** Both fail the
+    same way, with `ENOENT`, so `status()` returns an `io::Error` of kind
+    `NotFound` either way, and the error doesn't say which path it was
+    about. `run` now reports every `NotFound` as "could not find program",
+    which would blame the program for a `cwd` that doesn't exist. Check
+    that the directory exists before spawning, or look again in the
+    `NotFound` case, so the message names the right one.
+  - **A relative program, such as `./build.sh`**, may be looked up from
+    `tsk`'s own directory or from the new one: the std docs of
+    `Command::current_dir` call this platform-specific and unstable, and
+    recommend an absolute path (`fs::canonicalize`). Decide which
+    directory it's relative to, after checking what VS Code does on Linux
+    and macOS ([tasks-json.md](tasks-json.md#command-and-args) only has
+    Windows).
 - **Tasks without a `label`** (provider tasks, such as `npm` tasks with a
   `script`) are skipped with a warning.
 - **Problems are per task, and show up when the task is run.** Like VS
@@ -162,6 +178,19 @@ Each one ends in a program that works and does one more thing.
    `echo hello`, as `process` or plain `shell`, in the current directory.
    Pass on the exit code; add `--dry-run`. A task without a `command`, or
    with `dependsOn`, fails with an error naming it.
+
+   Until shell tasks work, errors only get a `Display`: `main` prints them
+   itself instead of with `Debug`, so tests can check the messages. Then
+   errors become the milestone's last step, once shell tasks have added
+   failures of their own. `tsk` gets its own error type instead of
+   `Box<dyn Error>` and `format!` strings, which rebuild the context
+   (`{path} -> {label}`) in every message:
+   - First an `enum` written by hand, with `Display`, `std::error::Error`
+     and `source()`, to see what `thiserror` automates.
+   - Then the usual split: `thiserror` for the library's errors, `anyhow`
+     in `main.rs` for adding context and printing.
+   - Later, maybe `miette`, for errors that point at a line in
+     `tasks.json`.
 3. **Discovery**: walk up from the current directory to find
    `.vscode/tasks.json`, run tasks in the workspace folder, and give a
    useful error when there's no file.
