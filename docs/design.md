@@ -179,6 +179,25 @@ Each one ends in a program that works and does one more thing.
    Pass on the exit code; add `--dry-run`. A task without a `command`, or
    with `dependsOn`, fails with an error naming it.
 
+   Shell tasks start with reading `type`; until then every task runs as a
+   process task. They get the same tests as process tasks, like Catch2's
+   `GENERATE`: in `tests/run.rs`, each pair of tests (`echo`, `fail`)
+   differs only in the label it runs, so it becomes one test body, run once
+   per label:
+   - Make the fixtures' outputs match first. In
+     `workspace/.vscode/tasks.json` the two `echo` tasks print different
+     text ("hello from a shell task", "… a process task"), so the expected
+     output can't be shared yet.
+   - Then do it by hand, with `std` only: one helper that takes the label
+     and asserts, called from one `#[test]` per label.
+   - `rstest` (0.29.1, `cargo add --dev rstest`) automates that. With
+     `#[case]`, each row becomes a test of its own, which
+     `#[case::shell(…)]` can name. An attribute just before a `#[case]`
+     applies to that case only, so the shell cases can stay `#[ignore]`d
+     while the process cases run. Check that with `#[ignore]`: rstest's
+     docs only show it with `#[should_panic]`. `#[values]` is closer to
+     `GENERATE`, but it can't mark single values.
+
    Until shell tasks work, errors only get a `Display`: `main` prints them
    itself instead of with `Debug`, so tests can check the messages. Then
    errors become the milestone's last step, once shell tasks have added
