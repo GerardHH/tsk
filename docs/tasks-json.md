@@ -49,8 +49,9 @@ task doesn't stop the rest from being listed or run.
 ## Two kinds of task
 
 - **Custom tasks** have `"type": "shell"`, `"type": "process"`, or no
-  `type` at all ([`isCustomTask`][is-custom]). Without a `type`, a task
-  runs as a process ([`fillDefaults`][default-runtime]).
+  `type` at all ([`isCustomTask`][is-custom]). `"type": null` counts as
+  missing. Without a `type`, a task runs as a process
+  ([`fillDefaults`][default-runtime]).
 - **Configured tasks** have any other `type`, such as `npm` or `cargo`.
   They adjust a task that an extension provides, and only that extension
   knows how to run it. `tsk` can't run them.

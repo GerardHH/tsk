@@ -112,6 +112,14 @@ Inputs are declared in the top-level `inputs` array and used as
 - **`"type": "shell"`**: run `command` through a shell. At first only a
   `command` string; `args` on shell tasks bring VS Code's quoting rules
   (the `quoting` field), which come later.
+- **Any other `type`**, such as `npm` or `cargo`: `tsk run` fails with
+  "unsupported type" and the type's name. The task is fine in VS Code, but
+  only the extension that provides it knows how to run it
+  ([tasks-json.md](tasks-json.md#two-kinds-of-task)), so the message says
+  what `tsk` can't do, not that the file is wrong. Check the type before
+  the `command`: an `npm` task has a `script` instead, and "missing
+  command" would send the user after the wrong problem. `tsk list` still
+  shows the task.
 - **Working directory**: `options.cwd`, defaulting to the workspace folder.
   Two things to settle when `tsk` first sets it (`Command::current_dir`,
   from milestone 3 on):
@@ -176,8 +184,8 @@ Each one ends in a program that works and does one more thing.
    labels.
 2. **`tsk run <label>`**: run a task with no variables, such as
    `echo hello`, as `process` or plain `shell`, in the current directory.
-   Pass on the exit code; add `--dry-run`. A task without a `command`, or
-   with `dependsOn`, fails with an error naming it.
+   Pass on the exit code; add `--dry-run`. A task with another `type`,
+   without a `command`, or with `dependsOn`, fails with an error naming it.
 
    Shell tasks start with reading `type`; until then every task runs as a
    process task. They get the same tests as process tasks, like Catch2's
