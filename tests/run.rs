@@ -32,6 +32,22 @@ fn trying_a_process_task_that_doesnt_exist_fails() {
 }
 
 #[test]
+fn trying_a_process_task_with_missing_command_fails() {
+    let mut command = tsk_command("run");
+    command.arg("no command (process)");
+    command
+        .arg("--path")
+        .arg(tasks_file("missing-command.jsonc"));
+    command
+        .assert()
+        .code(1)
+        .stdout(is_empty())
+        .stderr(contains("missing-command.jsonc"))
+        .stderr(contains("no command (process)"))
+        .stderr(contains("missing command"));
+}
+
+#[test]
 fn failing_process_task_return_code_is_propegated() {
     let mut command = tsk_command("run");
     command.arg("fail (process)");

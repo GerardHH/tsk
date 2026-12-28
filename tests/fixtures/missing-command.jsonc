@@ -1,0 +1,12 @@
+{
+    "tasks": [
+        {
+            "label": "no command (process)",
+            "type": "process",
+        },
+        {
+            "label": "no command (shell)",
+            "type": "shell",
+        },
+    ]
+}

@@ -42,19 +42,14 @@ pub enum ConversionError {
     /// `Task` is missing the `label` field.
     MissingLabel,
     /// `Task` is missing the `command` field.
-    MissingCommand {
-        /// Holds the label of the offending task.
-        label: String,
-    },
+    MissingCommand,
 }
 
 impl fmt::Display for ConversionError {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         match self {
             ConversionError::MissingLabel => write!(f, "missing label"),
-            ConversionError::MissingCommand { label } => {
-                write!(f, "missing command for task '{label}'")
-            }
+            ConversionError::MissingCommand => write!(f, "missing command"),
         }
     }
 }
@@ -65,13 +60,9 @@ impl TryFrom<Task> for Tsk {
     type Error = ConversionError;
 
     fn try_from(task: Task) -> Result<Self, Self::Error> {
-        let label = task.label.ok_or(ConversionError::MissingLabel)?;
-        let Some(command) = task.command else {
-            return Err(ConversionError::MissingCommand { label });
-        };
         Ok(Tsk {
-            name: label,
-            program: command,
+            name: task.label.ok_or(ConversionError::MissingLabel)?,
+            program: task.command.ok_or(ConversionError::MissingCommand)?,
             args: task.args,
         })
     }
@@ -373,7 +364,7 @@ mod tests {
             ..Default::default()
         });
 
-        assert_matches!(converted, Err(ConversionError::MissingCommand{label}) if label == "print hallo");
+        assert_matches!(converted, Err(ConversionError::MissingCommand));
     }
 
     #[test]
@@ -383,7 +374,7 @@ mod tests {
             ..Default::default()
         });
 
-        assert_matches!(converted, Err(ConversionError::MissingCommand{label}) if label == "print hallo");
+        assert_matches!(converted, Err(ConversionError::MissingCommand));
     }
 
     #[test]
