@@ -3,7 +3,7 @@
 mod common;
 
 use common::{fixtures_path, tasks_file, tsk_command};
-use predicates::str::{contains, is_empty};
+use predicates::str::{contains, is_empty, starts_with};
 
 #[test]
 fn running_a_process_task_prints_its_output() {
@@ -26,6 +26,7 @@ fn trying_a_process_task_that_doesnt_exist_fails() {
         .assert()
         .code(1)
         .stdout(is_empty())
+        .stderr(starts_with("error:"))
         .stderr(contains(".vscode/tasks.json"))
         .stderr(contains("no exist"))
         .stderr(contains("could not find task"));
@@ -42,6 +43,7 @@ fn trying_a_process_task_with_missing_command_fails() {
         .assert()
         .code(1)
         .stdout(is_empty())
+        .stderr(starts_with("error:"))
         .stderr(contains("missing-command.jsonc"))
         .stderr(contains("no command (process)"))
         .stderr(contains("missing command"));

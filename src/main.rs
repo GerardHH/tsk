@@ -59,10 +59,8 @@ fn to_exit_code(exit_status: ExitStatus) -> ExitCode {
     ExitCode::from(exit_code)
 }
 
-fn main() -> Result<ExitCode, Box<dyn Error>> {
-    let cli = Cli::parse();
-
-    let exit_code: ExitCode = match &cli.command {
+fn dispatch_command(cli: Cli) -> Result<ExitCode, Box<dyn Error>> {
+    let exit_code: ExitCode = match cli.command {
         Some(Command::List(args)) => {
             tsk::commands::list(&args.path)?;
             ExitCode::SUCCESS
@@ -76,6 +74,15 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
         }
     };
     Ok(exit_code)
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+
+    dispatch_command(cli).unwrap_or_else(|error| {
+        eprintln!("error: {error}");
+        ExitCode::FAILURE
+    })
 }
 
 #[cfg(test)]

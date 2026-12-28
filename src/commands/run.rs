@@ -22,21 +22,21 @@ use crate::{
 pub fn run(path: &str, label: &str) -> Result<ExitStatus, Box<dyn Error>> {
     let task_file = load(path)?;
     let task: Tsk = find_task(&task_file, label)
-        .ok_or_else(|| format!("error: {path} -> {label}: could not find task in task file"))?
+        .ok_or_else(|| format!("{path} -> {label}: could not find task in task file"))?
         .clone()
         .try_into()
         .map_err(|conversion_error| {
-            format!("error: {path} -> {label}:  ConversionError: {conversion_error}")
+            format!("{path} -> {label}: ConversionError: {conversion_error}")
         })?;
     let mut command = task.command();
     Ok(command
         .status()
         .map_err(|original_error| match original_error.kind() {
             ErrorKind::NotFound => format!(
-                "error: {path} -> {label}: could not find program `{}`",
+                "{path} -> {label}: could not find program `{}`",
                 command.get_program().to_string_lossy()
             ),
-            _ => format!("error: {path} -> {label}: {original_error}"),
+            _ => format!("{path} -> {label}: {original_error}"),
         })?)
 }
 
