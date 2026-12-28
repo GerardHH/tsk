@@ -48,7 +48,7 @@ fn trying_a_process_task_with_missing_command_fails() {
 }
 
 #[test]
-fn failing_process_task_return_code_is_propegated() {
+fn failing_process_task_return_code_is_propagated() {
     let mut command = tsk_command("run");
     command.arg("fail (process)");
     command.arg("--path").arg(tasks_file("failing-tasks.jsonc"));
@@ -60,7 +60,7 @@ fn failing_process_task_return_code_is_propegated() {
 }
 
 #[test]
-fn proccess_stopped_by_signal_resturns_the_signal() {
+fn process_stopped_by_signal_returns_the_signal() {
     const SIGNAL_CODE: u8 = 128;
     const TERM_CODE: u8 = 15;
     let mut command = tsk_command("run");
@@ -88,7 +88,7 @@ fn running_a_shell_task_prints_its_output() {
 
 #[test]
 #[ignore = "shell tasks are not supported yet"]
-fn failing_shell_task_return_code_is_propegated() {
+fn failing_shell_task_return_code_is_propagated() {
     let mut command = tsk_command("run");
     command.arg("fail (shell)");
     command.arg("--path").arg(tasks_file("failing-tasks.jsonc"));
