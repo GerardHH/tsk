@@ -165,6 +165,7 @@ mod tests {
                     label: Some("third task".to_string()),
                     command: None,
                     args: [].to_vec(),
+                    ..Default::default()
                 },
             ],
         };

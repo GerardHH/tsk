@@ -28,12 +28,30 @@ pub struct Task {
     /// The name of the task
     /// Even though this field is optional, when missing this task cannot be selected or shown.
     pub label: Option<String>,
+    /// Whether the task should run as a process or shell.
+    /// Called `type` in `tasks.json`, but re-named to `kind` because of keyword reasons.
+    /// When missing, process is selected.
+    #[serde(rename = "type")]
+    pub kind: Option<Type>,
     /// The command that will be executed.
     /// Even though field is optional, it is required when this task is selected to be run.
     pub command: Option<String>,
     /// The arguments that will be passed to `command`.
     #[serde(default)]
     pub args: Vec<String>,
+}
+
+/// Representation of `VSCcode`s task type.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
+pub enum Type {
+    /// The task should be run as a shell
+    Shell,
+    /// The task should be run as a process
+    Process,
+    /// The task has an unsupported type
+    #[serde(untagged)]
+    Unsupported(String),
 }
 
 /// The types of errors that can occur when converting `Task` into `Tsk`.
@@ -333,6 +351,7 @@ mod tests {
             label: Some("print hallo".to_string()),
             command: Some("echo".to_string()),
             args: vec!["hallo".to_string(), "world".to_string()],
+            ..Default::default()
         })
         .unwrap();
 
@@ -392,5 +411,31 @@ mod tests {
         let converted = Tsk::try_from(Task::default());
 
         assert_matches!(converted, Err(ConversionError::MissingLabel));
+    }
+
+    #[test]
+    fn parse_task_task_type() {
+        let test_cases = [
+            (r#"{ "type": "process" }"#, Some(Type::Process)),
+            (r#"{ "type": "shell" }"#, Some(Type::Shell)),
+            (
+                r#"{ "type": "anything else" }"#,
+                Some(Type::Unsupported("anything else".to_string())),
+            ),
+            (r#"{ "type": null }"#, None),
+            ("{}", None),
+        ];
+
+        for (task_string, expected_kind) in test_cases {
+            let expected = Task {
+                kind: expected_kind.clone(),
+                ..Default::default()
+            };
+            let task = parse_task(task_string).unwrap_or_else(|error| {
+                panic!("could not parse task string `{task_string}`: {error}")
+            });
+
+            assert_eq!(task, expected, "input: `{task_string}`");
+        }
     }
 }
