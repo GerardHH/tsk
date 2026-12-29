@@ -4,7 +4,7 @@ use jsonc_parser::{ParseOptions, parse_to_serde_value};
 use serde::Deserialize;
 use std::{error::Error, fmt};
 
-use crate::tsk::Tsk;
+use crate::tsk::{TaskKind, Tsk};
 
 /// The root `VSCode`s tasks.json document
 #[derive(Debug, Deserialize)]
@@ -61,6 +61,11 @@ pub enum ConversionError {
     MissingLabel,
     /// `Task` is missing the `command` field.
     MissingCommand,
+    /// `Task` contains an unsupported type
+    UnsupportedType {
+        /// The string that was parsed instead
+        kind: String,
+    },
 }
 
 impl fmt::Display for ConversionError {
@@ -68,6 +73,7 @@ impl fmt::Display for ConversionError {
         match self {
             ConversionError::MissingLabel => write!(f, "missing label"),
             ConversionError::MissingCommand => write!(f, "missing command"),
+            ConversionError::UnsupportedType { kind } => write!(f, "unsupported type `{kind}`"),
         }
     }
 }
@@ -80,9 +86,22 @@ impl TryFrom<Task> for Tsk {
     fn try_from(task: Task) -> Result<Self, Self::Error> {
         Ok(Tsk {
             name: task.label.ok_or(ConversionError::MissingLabel)?,
+            kind: TaskKind::try_from(task.kind.unwrap_or(Type::Process))?,
             program: task.command.ok_or(ConversionError::MissingCommand)?,
             args: task.args,
         })
+    }
+}
+
+impl TryFrom<Type> for TaskKind {
+    type Error = ConversionError;
+
+    fn try_from(kind: Type) -> Result<Self, Self::Error> {
+        match kind {
+            Type::Shell => Ok(TaskKind::Shell),
+            Type::Process => Ok(TaskKind::Process),
+            Type::Unsupported(kind) => Err(ConversionError::UnsupportedType { kind }),
+        }
     }
 }
 
@@ -344,11 +363,13 @@ mod tests {
     fn task_into_tsk_with_label_command_args_converts() {
         let expected = Tsk {
             name: "print hallo".to_string(),
+            kind: TaskKind::Process,
             program: "echo".to_string(),
             args: vec!["hallo".to_string(), "world".to_string()],
         };
         let converted = Tsk::try_from(Task {
             label: Some("print hallo".to_string()),
+            kind: Some(Type::Process),
             command: Some("echo".to_string()),
             args: vec!["hallo".to_string(), "world".to_string()],
             ..Default::default()

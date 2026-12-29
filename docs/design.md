@@ -109,9 +109,11 @@ Inputs are declared in the top-level `inputs` array and used as
 
 - **`"type": "process"`**, or no `type`: run `command` with `args`
   directly, each entry of `args` as one argument.
-- **`"type": "shell"`**: run `command` through a shell. At first only a
-  `command` string; `args` on shell tasks bring VS Code's quoting rules
-  (the `quoting` field), which come later.
+- **`"type": "shell"`**: run one command line, built from `command` and
+  `args`, through a shell. String `args` are quoted by VS Code's rules
+  ([tasks-json.md](tasks-json.md#how-a-shell-tasks-command-line-is-built)),
+  so a task does the same in both; that includes leaving `$HOME` and `&&`
+  for the shell. `{ "value": …, "quoting": … }` objects come later.
 - **Any other `type`**, such as `npm` or `cargo`: `tsk run` fails with
   "unsupported type" and the type's name. The task is fine in VS Code, but
   only the extension that provides it knows how to run it

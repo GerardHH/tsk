@@ -50,6 +50,23 @@ fn trying_a_process_task_with_missing_command_fails() {
 }
 
 #[test]
+fn trying_an_unsupported_task_type_fails() {
+    let mut command = tsk_command("run");
+    command.arg("build frontend");
+    command
+        .arg("--path")
+        .arg(tasks_file("unsupported-type.jsonc"));
+    command
+        .assert()
+        .code(1)
+        .stdout(is_empty())
+        .stderr(starts_with("error:"))
+        .stderr(contains("unsupported-type.jsonc"))
+        .stderr(contains("build frontend"))
+        .stderr(contains("unsupported type"));
+}
+
+#[test]
 fn failing_process_task_return_code_is_propagated() {
     let mut command = tsk_command("run");
     command.arg("fail (process)");

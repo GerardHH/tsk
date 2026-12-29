@@ -1,0 +1,36 @@
+// Fixture: a task tsk can't run, next to one it can.
+//
+// VS Code accepts any `type`: other than "shell" and "process", it names the
+// extension that provides the task. Only that extension knows how to run it,
+// so tsk can't, but the file is valid and its other tasks must keep working.
+//
+// Expected:
+//   `tsk list`: exit code 0, both labels on stdout, stderr empty
+//   `tsk run "echo (process)"`: exit code 0, "hello" on stdout
+//   `tsk run "build frontend"`: exit code 1, stdout empty, and an error on
+//     stderr that names this file, the label and the type: unsupported type
+//     `npm`
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            // The label leaves out "npm" on purpose: errors repeat the
+            // label, so a test looking for the type's name would pass
+            // without tsk ever reporting the type.
+            "label": "build frontend",
+            "type": "npm",
+            // npm tasks have a `script` and no `command`. A check for the
+            // command that comes first would report "missing command", which
+            // isn't what's wrong here.
+            "script": "build"
+        },
+        {
+            // Shows that the task above doesn't stop the rest of the file
+            // from loading.
+            "label": "echo (process)",
+            "type": "process",
+            "command": "echo",
+            "args": ["hello"]
+        }
+    ]
+}

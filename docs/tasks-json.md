@@ -128,6 +128,46 @@ How `command` and `args` become a process depends on the type:
   terminal profile's ([line 1233][shell-default]), unless the task sets
   `options.shell.executable` ([lines 1241-1249][shell-option]).
 
+### How a shell task's command line is built
+
+On Linux and macOS the shell gets its configured arguments, then `-c`, then
+the whole command line as one argument ([lines 1292-1314][shell-dash-c]).
+VS Code only adds `-c` when the task doesn't set `options.shell.executable`;
+a task that does has to put `-c` in `options.shell.args` itself.
+
+The command line itself ([`_buildShellCommandLine`][shell-command-line]):
+
+- **Without `args`**, a plain string `command` is used exactly as written
+  ([lines 1678-1683][shell-no-args]), so `echo hello world` is three words
+  to the shell. This leaves out a `command` with variables in it, which
+  can still be quoted after they're substituted.
+- **With `args`**, the `command` and each argument are quoted if necessary,
+  then joined with single spaces. The `command` follows the same rule as
+  the arguments: `"command": "echo hello"` with `"args": ["world"]` becomes
+  `'echo hello' world`, which fails because there's no program named
+  `echo hello`.
+
+A plain string is quoted only when it has a space outside quotes
+([`needsQuotes`][needs-quotes]). It's then wrapped in single quotes, and
+nothing inside it is escaped. With bash's rules, which are also the default
+for unknown shells on Linux and macOS ([lines 122-156][shell-quotes]):
+
+| Argument               | On the command line    | Why                         |
+| ---------------------- | ---------------------- | --------------------------- |
+| `hello world`          | `'hello world'`        | Space outside quotes        |
+| `'hello world'`        | `'hello world'`        | Quoted already              |
+| `--name='hello world'` | `--name='hello world'` | The space is inside quotes  |
+| `say "hi there"`       | `'say "hi there"'`     | The first space is outside  |
+| `$HOME`, `&&`, `*.rs`  | unchanged              | No space, the shell acts on them |
+| `hello\ world`         | `'hello\ world'`       | A backslash doesn't count as quoting here |
+| `it's here`            | `it's here`            | `'` seems to open a quote; the shell reports a syntax error |
+| `you and it's`         | `'you and it's'`       | The inner `'` isn't escaped; the shell reports a syntax error |
+| an empty string        | nothing                | No space, so no quotes: the argument disappears |
+
+An argument written as `{ "value": …, "quoting": … }` is always quoted the
+way it asks ([`quote`][quote]): `strong` wraps it in `'`, `weak` wraps it in
+`"`, and `escape` puts a backslash before each space, `"` and `'`.
+
 ## `dependsOn` and `dependsOrder`
 
 - `dependsOn` ([lines 76-97][schema-depends-on]) is a label, a task
@@ -144,9 +184,6 @@ How `command` and `args` become a process depends on the type:
 
 - When a task has both `dependsOn` and a `command`: does the `command` run
   after all the dependencies finish, and what happens when one fails?
-- How exactly a shell task's command line is quoted
-  ([`_buildShellCommandLine`][shell-command-line] does it), and which
-  arguments, such as `-c`, the shell gets.
 - What happens to a file that isn't valid JSONC.
 
 [commit]: https://github.com/microsoft/vscode/commit/c5729b10dcc60970b844987fc751a831d0e7ae3b
@@ -176,6 +213,11 @@ How `command` and `args` become a process depends on the type:
 [shell-command-line]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1613
 [shell-default]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1233
 [shell-option]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1241-L1249
+[shell-dash-c]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1292-L1314
+[shell-no-args]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1678-L1683
+[needs-quotes]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1617-L1643
+[shell-quotes]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L122-L156
+[quote]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/terminalTaskSystem.ts#L1645-L1664
 [version-from]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/taskConfiguration.ts#L1978-L1997
 [schema-version]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/common/jsonSchema_v2.ts#L364-L368
 [upgrade-message]: https://github.com/microsoft/vscode/blob/c5729b10dcc60970b844987fc751a831d0e7ae3b/src/vs/workbench/contrib/tasks/browser/abstractTaskService.ts#L4048-L4049
